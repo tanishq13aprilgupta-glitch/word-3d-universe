@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Word Universe – 100+ Objects</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #240718 0%, #0b0312 58%, #020105 100%);
+      color: #fff; font-family: 'Segoe UI', system-ui, sans-serif; touch-action: none;
+    }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .top-ui {
+      position: fixed; top: 8px; left: 8px; right: 8px; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+    }
+    .bar-row {
+      display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; pointer-events: auto; max-width: 98vw;
+    }
+    .pill-in {
+      display: flex; align-items: center; gap: 4px; background: rgba(14, 6, 24, 0.85);
+      border: 1px solid rgba(244, 114, 182, 0.45); border-radius: 999px;
+      padding: 4px 6px 4px 11px; backdrop-filter: blur(10px);
+    }
+    .pill-in input {
+      background: transparent; border: none; outline: none; color: #fde68a;
+      font-size: 12.5px; font-weight: 600; width: 122px; user-select: text; -webkit-user-select: text;
+    }
+    .pill-in input::placeholder { color: rgba(255, 228, 230, 0.5); font-weight: 400; }
+    .btn {
+      background: rgba(255, 255, 255, 0.09); color: #ffe4e6;
+      border: 1px solid rgba(244, 114, 182, 0.35); border-radius: 10px;
+      padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .btn.go { background: linear-gradient(135deg, #ec4899, #8b5cf6); border: none; color: #fff; border-radius: 999px; padding: 5px 11px; }
+    .btn.active { background: linear-gradient(135deg, #f43f5e, #f59e0b); border: none; color: #fff; }
+    .btn:active { transform: scale(0.94); }
+    .suggest-box {
+      pointer-events: auto; width: min(94vw, 440px); max-height: 185px; overflow-y: auto;
+      background: rgba(10, 4, 18, 0.94); border: 1px solid rgba(244, 114, 182, 0.4);
+      border-radius: 12px; padding: 6px; display: none; flex-wrap: wrap; gap: 5px; backdrop-filter: blur(14px);
+    }
+    .suggest-box.open { display: flex; }
+    .chip {
+      background: rgba(244, 114, 182, 0.14); border: 1px solid rgba(244, 114, 182, 0.3);
+      color: #fbcfe8; border-radius: 999px; padding: 4px 9px; font-size: 11px; cursor: pointer; text-transform: capitalize;
+    }
+    .status-lbl {
+      position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
+      z-index: 10; pointer-events: none; text-align: center; width: 92%;
+      font-family: Georgia, serif; font-style: italic; font-size: clamp(14px, 3.2vw, 19px);
+      text-shadow: 0 0 12px rgba(244, 114, 182, 0.9);
+    }
+    .bottom-bar {
+      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 96vw;
+      background: rgba(12, 4, 20, 0.82); border: 1px solid rgba(244, 114, 182, 0.3);
+      padding: 6px 9px; border-radius: 14px; backdrop-filter: blur(12px);
+    }
+    .hide-ui .top-ui, .hide-ui .bottom-bar { opacity: 0.12; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div class="top-ui">
+    <div class="bar-row">
+      <div class="pill-in">
+        <input id="nameIn" type="text" maxlength="20" placeholder="Your Name..." value="TANISHQ" />
+        <button class="btn go" id="btnName">Set</button>
+      </div>
+      <div class="pill-in">
+        <input id="searchIn" type="text" placeholder="Search 108+ 3D..." />
+        <button class="btn go" id="btnSearch">Create 3D</button>
+      </div>
+    </div>
+    <div class="bar-row">
+      <button class="btn active" data-q="bouquet">Bouquet</button>
+      <button class="btn" data-q="heart">Heart</button>
+      <button class="btn" data-q="car">Car</button>
+      <button class="btn" data-q="taj mahal">Taj Mahal</button>
+      <button class="btn" data-q="butterfly">Butterfly</button>
+      <button class="btn" data-q="dragon">Dragon</button>
+      <button class="btn" id="btnAll">&#128269; All 108+</button>
+    </div>
+    <div id="suggestBox" class="suggest-box"></div>
+  </div>
+
+  <div id="statusLbl" class="status-lbl">3D Bouquet • Made of Words for TANISHQ &#9829;</div>
+
+  <div class="bottom-bar">
+    <button class="btn" id="btnAuto">&#10227; Auto</button>
+    <button class="btn" id="btnZin">+ Zoom</button>
+    <button class="btn" id="btnZout">- Zoom</button>
+    <button class="btn" id="btnTheme">&#127912; Theme</button>
+    <label class="btn" for="musicIn">&#127925; Music</label>
+    <input type="file" id="musicIn" accept="audio/*" hidden />
+    <button class="btn" id="btnHide">&#128065; Hide</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script>
+    (() => {
+      const LOVE_WORDS = ["I love you", "Je t'aime", "मैं तुमसे प्यार करता हूँ", "Te amo", "Ich liebe dich", "사랑해", "愛してる", "আমি তোমাকে ভালোবাসি"];
+      const THEMES = [
+        { bg: "radial-gradient(circle at 50% 42%, #2c0818 0%, #0d0312 58%, #020105 100%)", cols: ["#ffffff", "#f472b6", "#fde68a", "#c084fc"] },
+        { bg: "radial-gradient(circle at 50% 42%, #081e3f 0%, #030a1c 58%, #01030a 100%)", cols: ["#ffffff", "#38bdf8", "#fde047", "#818cf8"] },
+        { bg: "radial-gradient(circle at 50% 42%, #062c1e 0%, #03120c 58%, #010604 100%)", cols: ["#ffffff", "#34d399", "#fcd34d", "#6ee7b7"] }
+      ];
+
+      // 108+ Built-in 3D Object Catalog
+      const CATALOG = [
+        "bouquet","rose","heart","double heart","ring","diamond","infinity","crown","key","lock","gift","teddy","kiss","cupid bow",
+        "lotus","tulip","sunflower","lily","tree","palm tree","cactus","mushroom","leaf","clover","mountain","volcano","cloud","rainbow","snowflake","tornado","waterfall",
+        "butterfly","lion","cat","dog","wolf","unicorn","horse","elephant","bear","bunny","owl","eagle","peacock","dolphin","whale","shark","fish","dragon","phoenix","spider","scorpion","swan",
+        "planet","saturn","earth","moon","sun","star","galaxy","black hole","dna","atom","rocket","ufo","portal",
+        "car","supercar","bike","airplane","helicopter","ship","train","robot","drone","laptop","phone","camera","headphones","watch",
+        "taj mahal","eiffel tower","pyramid","castle","temple","bridge","house","lighthouse","ferris wheel","statue",
+        "guitar","piano","mic","sword","shield","trident","trophy","football","basketball","cricket","chess king","hourglass","lamp","anchor",
+        "cake","pizza","coffee","ice cream","apple","cherry","wine glass","balloon","fireworks","lantern"
+      ];
+
+      let userName = "TANISHQ", currentShape = "bouquet", themeIdx = 0;
+      const TOTAL = 1200, SLOTS = 8, PER_SLOT = TOTAL / SLOTS;
+
+      // Build 8 Word Textures (25% Name + 75% Multilingual Love Words)
+      const wordTex = [], wordCvs = [];
+      for (let s = 0; s < SLOTS; s++) {
+        const c = document.createElement("canvas"); c.width = 256; c.height = 64;
+        wordCvs.push(c);
+        wordTex.push(new THREE.CanvasTexture(c));
+      }
+
+      function redrawWords() {
+        const T = THEMES[themeIdx % THEMES.length];
+        for (let s = 0; s < SLOTS; s++) {
+          const c = wordCvs[s], g = c.getContext("2d");
+          g.clearRect(0, 0, 256, 64);
+          const txt = s < 2 ? `${userName} \u2665` : LOVE_WORDS[(s - 2) % LOVE_WORDS.length];
+          g.font = "italic 700 28px Georgia, serif";
+          g.textAlign = "center"; g.textBaseline = "middle";
+          g.shadowColor = T.cols[1]; g.shadowBlur = 10;
+          g.fillStyle = "#ffffff";
+          g.fillText(txt, 128, 32, 246);
+          wordTex[s].needsUpdate = true;
+        }
+      }
+
+      // Three.js Setup (1200 Word Instances in just 8 Draw Calls)
+      const canvas = document.getElementById("c");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 120);
+
+      const cardGeo = new THREE.PlaneGeometry(0.56, 0.15);
+      const meshes = wordTex.map(tex => {
+        const m = new THREE.InstancedMesh(cardGeo, new THREE.MeshBasicMaterial({
+          map: tex, color: 0xffffff, transparent: true, opacity: 0.92,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        }), PER_SLOT);
+        m.frustumCulled = false;
+        scene.add(m);
+        return m;
+      });
+
+      // Particle state arrays
+      const curPos = new Float32Array(TOTAL * 3);
+      const tgtPos = new Float32Array(TOTAL * 3);
+      const pCols = new Array(TOTAL);
+      const pScales = new Float32Array(TOTAL);
+      for (let i = 0; i < TOTAL; i++) {
+        curPos[i * 3] = (Math.random() - 0.5) * 8;
+        curPos[i * 3 + 1] = (Math.random() - 0.5) * 8;
+        curPos[i * 3 + 2] = (Math.random() - 0.5) * 8;
+        pCols[i] = new THREE.Color("#ffffff");
+        pScales[i] = 1;
+      }
+
+      // Parametric 3D Point Helpers
+      function sampleBox(pts, cx, cy, cz, sx, sy, sz, n, colIdx) {
+        for (let i = 0; i < n; i++) pts.push([cx + (Math.random() - 0.5) * sx, cy + (Math.random() - 0.5) * sy, cz + (Math.random() - 0.5) * sz, colIdx]);
+      }
+      function sampleSphere(pts, cx, cy, cz, rx, ry, rz, n, colIdx, shell) {
+        for (let i = 0; i < n; i++) {
+          const u = Math.random() * Math.PI * 2, v = Math.acos(2 * Math.random() - 1);
+          const r = shell ? 0.92 + Math.random() * 0.08 : Math.cbrt(Math.random());
+          pts.push([cx + r * Math.sin(v) * Math.cos(u) * rx, cy + r * Math.cos(v) * ry, cz + r * Math.sin(v) * Math.sin(u) * rz, colIdx]);
+        }
+      }
+      function sampleRing(pts, cx, cy, cz, r1, r2, tiltX, tiltZ, n, colIdx) {
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2, r = r1 + (Math.random() - 0.5) * r2;
+          let x = Math.cos(a) * r, y = (Math.random() - 0.5) * 0.12, z = Math.sin(a) * r;
+          const y1 = y * Math.cos(tiltX) - z * Math.sin(tiltX), z1 = y * Math.sin(tiltX) + z * Math.cos(tiltX);
+          const x2 = x * Math.cos(tiltZ) - y1 * Math.sin(tiltZ), y2 = x * Math.sin(tiltZ) + y1 * Math.cos(tiltZ);
+          pts.push([cx + x2, cy + y2, cz + z1, colIdx]);
+        }
+      }
+      function sampleLine(pts, x1, y1, z1, x2, y2, z2, n, colIdx, spread) {
+        for (let i = 0; i < n; i++) {
+          const t = Math.random();
+          pts.push([x1 + (x2 - x1) * t + (Math.random() - 0.5) * spread, y1 + (y2 - y1) * t + (Math.random() - 0.5) * spread, z1 + (z2 - z1) * t + (Math.random() - 0.5) * spread, colIdx]);
+        }
+      }
+      function sampleCone(pts, cx, cy, cz, r, h, n, colIdx) {
+        for (let i = 0; i < n; i++) {
+          const t = Math.random(), a = Math.random() * Math.PI * 2, rad = (1 - t) * r;
+          pts.push([cx + Math.cos(a) * rad, cy + t * h, cz + Math.sin(a) * rad, colIdx]);
+        }
+      }
+      function sampleText3D(pts, word) {
+        const c = document.createElement("canvas"); c.width = 240; c.height = 90;
+        const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 240, 90);
+        g.fillStyle = "#fff"; g.font = "900 54px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(word.toUpperCase().slice(0, 12), 120, 45, 224);
+        const data = g.getImageData(0, 0, 240, 90).data, hits = [];
+        for (let y = 0; y < 90; y += 2) for (let x = 0; x < 240; x += 2) {
+          if (data[(y * 240 + x) * 4] > 100) hits.push([(x - 120) * 0.03, (45 - y) * 0.03]);
+        }
+        if (!hits.length) { sampleSphere(pts, 0, 0, 0, 1.8, 1.8, 1.8, TOTAL, 1, true); return; }
+        for (let i = 0; i < TOTAL; i++) {
+          const h = hits[i % hits.length];
+          pts.push([h[0], h[1], (Math.random() - 0.5) * 0.8, i % 4]);
+        }
+      }
+
+      function generateShapePoints(rawName) {
+        const q = rawName.toLowerCase().trim();
+        const pts = [];
+
+        if (q === "bouquet" || q === "rose" || q === "lotus" || q === "tulip" || q === "sunflower" || q === "lily") {
+          const blooms = q === "bouquet" ? [[0, 1.4, 0, 1, 1], [-0.8, 0.7, 0.4, 0.85, 2], [0.85, 0.6, 0.2, 0.85, 0], [-0.6, 1.1, -0.4, 0.7, 3], [0.4, 0.1, 0.6, 0.75, 1]] : [[0, 0.6, 0, 1.45, 1]];
+          blooms.forEach(([bx, by, bz, bs, ci]) => {
+            for (let i = 0; i < (q === "bouquet" ? 170 : 900); i++) {
+              const t = i * 0.35, r = (0.15 + (i % 45) * 0.022) * bs;
+              const cup = Math.pow(r / bs, 1.3) * 0.45 * bs;
+              pts.push([bx + Math.cos(t) * r, by + cup + Math.sin(t * 5) * 0.12 * bs, bz + Math.sin(t) * r, ci]);
+            }
+          });
+          sampleLine(pts, 0, -1.7, 0, 0, 0.7, 0, 180, 2, 0.25);
+          sampleRing(pts, 0, -0.8, 0, 0.55, 0.15, 0, 0, 120, 2);
+        } else if (q === "heart" || q === "double heart" || q === "kiss") {
+          const cnt = q === "double heart" ? 2 : 1;
+          for (let k = 0; k < cnt; k++) {
+            const ox = cnt === 2 ? (k === 0 ? -0.9 : 0.9) : 0, sc = cnt === 2 ? 0.095 : 0.135;
+            for (let i = 0; i < TOTAL / cnt; i++) {
+              const t = Math.random() * Math.PI * 2, d = 0.65 + Math.random() * 0.35, z = (Math.random() - 0.5) * 0.9 * d;
+              const x = 16 * Math.pow(Math.sin(t), 3) * sc * d + ox;
+              const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * sc * d + 0.2;
+              pts.push([x, y, z, i % 4]);
+            }
+          }
+        } else if (q === "butterfly" || q === "eagle" || q === "phoenix" || q === "owl" || q === "swan" || q === "peacock") {
+          sampleLine(pts, 0, -0.9, 0, 0, 0.9, 0, 100, 2, 0.14);
+          for (let i = 0; i < 1100; i++) {
+            const side = i % 2 === 0 ? 1 : -1, t = Math.random() * Math.PI * 2;
+            const r = Math.exp(Math.cos(t)) - 2 * Math.cos(4 * t) - Math.pow(Math.sin(t / 12), 5);
+            const wx = Math.sin(t) * r * 0.68 * side, wy = Math.cos(t) * r * 0.68;
+            pts.push([wx, wy, Math.abs(wx) * 0.25 + (Math.random() - 0.5) * 0.15, Math.abs(wx) > 1.1 ? 2 : 1]);
+          }
+        } else if (q === "car" || q === "supercar" || q === "bike" || q === "train") {
+          if (q === "bike") {
+            sampleRing(pts, -1.3, -0.6, 0, 0.65, 0.16, Math.PI / 2, 0, 260, 2);
+            sampleRing(pts, 1.3, -0.6, 0, 0.65, 0.16, Math.PI / 2, 0, 260, 2);
+            sampleLine(pts, -1.3, -0.6, 0, 0.2, 0.4, 0, 220, 1, 0.2);
+            sampleLine(pts, 0.2, 0.4, 0, 1.3, -0.6, 0, 220, 1, 0.2);
+            sampleLine(pts, 0.7, 0.9, -0.5, 0.7, 0.9, 0.5, 140, 0, 0.1);
+          } else {
+            sampleBox(pts, 0, -0.2, 0, 4.2, 0.75, 1.8, 420, 1);
+            sampleBox(pts, -0.1, 0.45, 0, 2.2, 0.65, 1.5, 280, 0);
+            [[-1.3, -0.65, 0.9], [1.3, -0.65, 0.9], [-1.3, -0.65, -0.9], [1.3, -0.65, -0.9]].forEach(([wx, wy, wz]) => sampleRing(pts, wx, wy, wz, 0.42, 0.12, Math.PI / 2, 0, 125, 2));
+          }
+        } else if (q === "taj mahal" || q === "temple" || q === "castle" || q === "house") {
+          sampleBox(pts, 0, -1.0, 0, 3.6, 0.4, 3.6, 280, 0);
+          sampleBox(pts, 0, -0.1, 0, 2.2, 1.4, 2.2, 320, 1);
+          sampleSphere(pts, 0, 1.0, 0, 0.9, 1.0, 0.9, 260, 2, true);
+          sampleLine(pts, 0, 1.9, 0, 0, 2.4, 0, 40, 2, 0.05);
+          [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(([mx, mz]) => sampleLine(pts, mx, -0.8, mz, mx, 1.1, mz, 75, 3, 0.16));
+        } else if (q === "eiffel tower" || q === "pyramid" || q === "mountain" || q === "volcano" || q === "tree" || q === "palm tree" || q === "lighthouse") {
+          if (q === "tree" || q === "palm tree") {
+            sampleLine(pts, 0, -1.8, 0, 0, 0.4, 0, 260, 2, 0.25);
+            sampleSphere(pts, 0, 1.0, 0, 1.6, 1.2, 1.6, 940, 1, false);
+          } else {
+            sampleCone(pts, 0, -1.7, 0, 1.9, 3.6, TOTAL, 1);
+          }
+        } else if (q === "planet" || q === "saturn" || q === "earth" || q === "moon" || q === "sun" || q === "apple" || q === "basketball" || q === "football") {
+          sampleSphere(pts, 0, 0, 0, 1.5, 1.5, 1.5, (q === "saturn" || q === "planet") ? 650 : 1200, 1, true);
+          if (q === "saturn" || q === "planet") sampleRing(pts, 0, 0, 0, 2.45, 0.45, 0.4, 0.3, 550, 2);
+        } else if (q === "rocket" || q === "airplane" || q === "helicopter" || q === "ufo" || q === "ship") {
+          if (q === "ufo") {
+            sampleSphere(pts, 0, 0.2, 0, 1.1, 0.7, 1.1, 400, 2, true);
+            sampleSphere(pts, 0, -0.1, 0, 2.4, 0.35, 2.4, 800, 1, true);
+          } else if (q === "airplane") {
+            sampleBox(pts, 0, 0, 0, 0.65, 0.65, 4.0, 480, 0);
+            sampleBox(pts, 0, 0, 0.2, 4.2, 0.14, 1.0, 480, 1);
+            sampleBox(pts, 0, 0.4, 1.6, 1.4, 0.8, 0.4, 240, 2);
+          } else {
+            sampleLine(pts, 0, -1.6, 0, 0, 1.4, 0, 620, 0, 0.42);
+            sampleCone(pts, 0, 1.2, 0, 0.45, 1.0, 280, 1);
+            sampleBox(pts, 0, -1.3, 0, 1.7, 0.6, 0.15, 150, 2);
+            sampleBox(pts, 0, -1.3, 0, 0.15, 0.6, 1.7, 150, 2);
+          }
+        } else if (q === "crown" || q === "trophy" || q === "ring" || q === "diamond") {
+          if (q === "diamond") {
+            sampleCone(pts, 0, -1.6, 0, 1.5, 1.8, 700, 1);
+            for (let i = 0; i < 500; i++) pts.push([(Math.random() - 0.5) * 2.4, -1.6 - Math.random() * 0.6, (Math.random() - 0.5) * 2.4, 2]);
+          } else if (q === "ring") {
+            sampleRing(pts, 0, -0.2, 0, 1.45, 0.24, Math.PI / 2.3, 0.2, 850, 2);
+            sampleSphere(pts, 0, 1.25, -0.1, 0.45, 0.45, 0.45, 350, 0, true);
+          } else {
+            sampleRing(pts, 0, -0.5, 0, 1.5, 0.25, 0, 0, 500, 2);
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * Math.PI * 2;
+              sampleLine(pts, Math.cos(a) * 1.5, -0.4, Math.sin(a) * 1.5, Math.cos(a) * 1.75, 1.0, Math.sin(a) * 1.75, 115, 1, 0.15);
+            }
+          }
+        } else if (q === "guitar" || q === "sword" || q === "trident" || q === "key" || q === "anchor") {
+          if (q === "guitar") {
+            sampleSphere(pts, 0, -0.8, 0, 1.15, 1.0, 0.3, 450, 1, false);
+            sampleSphere(pts, 0, 0.1, 0, 0.8, 0.75, 0.3, 320, 1, false);
+            sampleLine(pts, 0, 0.6, 0, 0, 2.3, 0, 350, 2, 0.18);
+            sampleBox(pts, 0, 2.4, 0, 0.45, 0.4, 0.2, 80, 0);
+          } else {
+            sampleLine(pts, 0, -2.0, 0, 0, 2.0, 0, 750, 0, 0.18);
+            sampleBox(pts, 0, -0.7, 0, 1.8, 0.2, 0.25, 250, 2);
+            sampleSphere(pts, 0, -1.9, 0, 0.35, 0.35, 0.35, 200, 1, true);
+          }
+        } else if (q === "dragon" || q === "lion" || q === "cat" || q === "dog" || q === "wolf" || q === "unicorn" || q === "horse" || q === "elephant" || q === "bear" || q === "bunny" || q === "dolphin" || q === "whale" || q === "shark" || q === "fish" || q === "teddy") {
+          if (q === "dolphin" || q === "whale" || q === "shark" || q === "fish") {
+            sampleSphere(pts, 0, 0, 0, 2.1, 0.7, 0.7, 800, 1, false);
+            sampleBox(pts, -2.0, 0, 0, 0.6, 1.1, 0.2, 220, 2);
+            sampleBox(pts, 0, 0.75, 0, 0.4, 0.7, 0.15, 180, 2);
+          } else if (q === "dragon") {
+            for (let i = 0; i < 650; i++) {
+              const t = (i / 650) * Math.PI * 3.5;
+              pts.push([Math.sin(t) * 1.4, (i / 650) * 3.4 - 1.7, Math.cos(t) * 1.1, i % 3]);
+            }
+            sampleBox(pts, -1.2, 0.4, 0, 1.8, 1.1, 0.25, 275, 1);
+            sampleBox(pts, 1.2, 0.4, 0, 1.8, 1.1, 0.25, 275, 1);
+          } else {
+            sampleSphere(pts, 0, -0.3, 0, 1.35, 0.85, 0.85, 500, 1, false);
+            sampleSphere(pts, 1.2, 0.7, 0, 0.65, 0.65, 0.65, 340, 2, false);
+            sampleLine(pts, 1.4, 1.2, -0.3, 1.6, 1.8, -0.3, 70, 0, 0.1);
+            sampleLine(pts, 1.4, 1.2, 0.3, 1.6, 1.8, 0.3, 70, 0, 0.1);
+            [[-0.8, -0.4], [-0.8, 0.4], [0.8, -0.4], [0.8, 0.4]].forEach(([lx, lz]) => sampleLine(pts, lx, -0.7, lz, lx, -1.6, lz, 55, 0, 0.14));
+          }
+        } else if (q === "infinity" || q === "spiral" || q === "galaxy" || q === "dna" || q === "tornado" || q === "black hole") {
+          for (let i = 0; i < TOTAL; i++) {
+            if (q === "infinity") {
+              const t = (i / TOTAL) * Math.PI * 2;
+              const denom = 1 + Math.sin(t) * Math.sin(t);
+              pts.push([(2.4 * Math.cos(t)) / denom, (2.4 * Math.sin(t) * Math.cos(t)) / denom, (Math.random() - 0.5) * 0.5, i % 4]);
+            } else {
+              const a = i * 0.18, y = (i / TOTAL) * 4.2 - 2.1, r = (q === "tornado") ? 0.25 + (i / TOTAL) * 1.9 : 1.5;
+              pts.push([Math.cos(a) * r, y, Math.sin(a) * r, i % 4]);
+            }
+          }
+        } else if (q === "star" || q === "fireworks" || q === "snowflake" || q === "compass") {
+          for (let k = 0; k < 10; k++) {
+            const a = (k / 10) * Math.PI * 2, len = k % 2 === 0 ? 2.2 : 0.95;
+            sampleLine(pts, 0, 0, 0, Math.cos(a) * len, Math.sin(a) * len, (Math.random() - 0.5) * 0.4, 120, k % 3, 0.18);
+          }
+        } else if (q === "cake" || q === "gift" || q === "lantern" || q === "lamp" || q === "coffee" || q === "hourglass") {
+          sampleRing(pts, 0, -0.8, 0, 1.5, 0.8, 0, 0, 450, 1);
+          sampleRing(pts, 0, 0.1, 0, 1.1, 0.6, 0, 0, 400, 2);
+          sampleRing(pts, 0, 0.9, 0, 0.7, 0.4, 0, 0, 250, 0);
+          sampleLine(pts, 0, 1.1, 0, 0, 1.7, 0, 100, 2, 0.1);
+        } else if (CATALOG.includes(q)) {
+          // Remaining catalog presets: clean iconic 3D forms
+          if (q === "balloon") { sampleSphere(pts, 0, 0.8, 0, 1.3, 1.55, 1.3, 950, 1, true); sampleLine(pts, 0, -0.7, 0, 0, -2.0, 0, 250, 2, 0.08); }
+          else if (q === "umbrella") { sampleSphere(pts, 0, 0.5, 0, 2.0, 1.1, 2.0, 950, 1, true); sampleLine(pts, 0, -1.5, 0, 0, 1.2, 0, 250, 2, 0.08); }
+          else if (q === "shield") { sampleSphere(pts, 0, 0, 0, 1.5, 1.9, 0.4, 1200, 1, true); }
+          else { sampleText3D(pts, q); }
+        } else {
+          // ANY custom word typed by the user in Search Bar becomes a 3D sculpture of words!
+          sampleText3D(pts, rawName);
+        } 
+        const T = THEMES[themeIdx % THEMES.length];
+        for (let i = 0; i < TOTAL; i++) {
+          const p = pts[i % pts.length];
+          tgtPos[i * 3] = p[0]; tgtPos[i * 3 + 1] = p[1]; tgtPos[i * 3 + 2] = p[2];
+          pCols[i].set(T.cols[p[3] % T.cols.length]);
+          pScales[i] = 0.7 + (i % 5) * 0.15;
+        }
+        meshes.forEach((m, slot) => {
+          for (let j = 0; j < PER_SLOT; j++) m.setColorAt(j, pCols[slot * PER_SLOT + j]);
+          if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        });
+      }
+
+      // Suggestions & Search UI
+      const sugBox = document.getElementById("suggestBox");
+      function renderSuggestions(filter) {
+        sugBox.innerHTML = "";
+        const f = (filter || "").toLowerCase().trim();
+        const list = f ? CATALOG.filter(x => x.includes(f)) : CATALOG;
+        list.slice(0, 60).forEach(item => {
+          const sp = document.createElement("span");
+          sp.className = "chip"; sp.textContent = item;
+          sp.onclick = () => { selectShape(item); sugBox.classList.remove("open"); };
+          sugBox.appendChild(sp);
+        });
+      }
+      function selectShape(name) {
+        currentShape = name.trim() || "heart";
+        generateShapePoints(currentShape);
+        document.getElementById("statusLbl").textContent = `3D ${currentShape.toUpperCase()} • Made of Words for ${userName} \u2665`;
+        document.querySelectorAll("[data-q]").forEach(b => b.classList.toggle("active", b.dataset.q === currentShape.toLowerCase()));
+      }
+
+      document.getElementById("btnAll").onclick = () => {
+        renderSuggestions(document.getElementById("searchIn").value);
+        sugBox.classList.toggle("open");
+      };
+      document.getElementById("searchIn").addEventListener("input", e => {
+        renderSuggestions(e.target.value);
+        if (e.target.value.trim()) sugBox.classList.add("open");
+      });
+      document.getElementById("btnSearch").onclick = () => {
+        const v = document.getElementById("searchIn").value.trim();
+        if (v) { selectShape(v); sugBox.classList.remove("open"); }
+      };
+      document.querySelectorAll("[data-q]").forEach(b => {
+        b.onclick = () => { selectShape(b.dataset.q); sugBox.classList.remove("open"); };
+      });
+      const applyName = () => {
+        userName = (document.getElementById("nameIn").value || "LOVE").trim().toUpperCase();
+        redrawWords();
+        document.getElementById("statusLbl").textContent = `3D ${currentShape.toUpperCase()} • Made of Words for ${userName} \u2665`;
+      };
+      document.getElementById("btnName").onclick = applyName;
+      document.getElementById("nameIn").addEventListener("input", applyName);
+
+      // Rotation + 2-Finger Pinch Zoom + Buttons
+      let rotY = 0, rotX = 0.12, camDist = 6.5, autoRot = true, dragging = false, lx = 0, ly = 0, pinchDist = 0;
+      canvas.addEventListener("mousedown", e => { dragging = true; lx = e.clientX; ly = e.clientY; sugBox.classList.remove("open"); });
+      window.addEventListener("mousemove", e => { if (dragging) { rotY += (e.clientX - lx) * 0.009; rotX = Math.max(-1.1, Math.min(1.1, rotX + (e.clientY - ly) * 0.007)); lx = e.clientX; ly = e.clientY; } });
+      window.addEventListener("mouseup", () => dragging = false);
+      canvas.addEventListener("touchstart", e => {
+        sugBox.classList.remove("open");
+        if (e.touches.length === 1) { dragging = true; lx = e.touches[0].clientX; ly = e.touches[0].clientY; }
+        else if (e.touches.length === 2) { dragging = false; pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+      }, { passive: true });
+      canvas.addEventListener("touchmove", e => {
+        if (e.touches.length === 1 && dragging) {
+          rotY += (e.touches[0].clientX - lx) * 0.009;
+          rotX = Math.max(-1.1, Math.min(1.1, rotX + (e.touches[0].clientY - ly) * 0.007));
+          lx = e.touches[0].clientX; ly = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          const nd = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          if (pinchDist > 0) camDist = Math.max(1.5, Math.min(15, camDist - (nd - pinchDist) * 0.025));
+          pinchDist = nd;
+        }
+      }, { passive: true });
+      canvas.addEventListener("touchend", () => { dragging = false; pinchDist = 0; });
+      canvas.addEventListener("wheel", e => { e.preventDefault(); camDist = Math.max(1.5, Math.min(15, camDist + (e.deltaY > 0 ? 0.45 : -0.45))); }, { passive: false });
+
+      document.getElementById("btnAuto").onclick = () => autoRot = !autoRot;
+      document.getElementById("btnZin").onclick = () => camDist = Math.max(1.5, camDist - 0.8);
+      document.getElementById("btnZout").onclick = () => camDist = Math.min(15, camDist + 0.8);
+      document.getElementById("btnHide").onclick = () => document.body.classList.toggle("hide-ui");
+      document.getElementById("btnTheme").onclick = () => {
+        themeIdx++;
+        document.body.style.background = THEMES[themeIdx % THEMES.length].bg;
+        redrawWords();
+        generateShapePoints(currentShape);
+      };
+      document.getElementById("musicIn").onchange = e => {
+        const f = e.target.files[0]; if (!f) return;
+        const a = new Audio(URL.createObjectURL(f)); a.loop = true; a.play().catch(() => {});
+      };
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      redrawWords();
+      generateShapePoints("bouquet");
+
+      const dummy = new THREE.Object3D();
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        const t = now * 0.001;
+        if (autoRot && !dragging) rotY += dt * 0.35;
+
+        camera.position.set(0, 0.15, camDist);
+        camera.lookAt(0, 0, 0);
+        const cy = Math.cos(rotY), sy = Math.sin(rotY);
+        const cx = Math.cos(rotX), sx = Math.sin(rotX);
+        const lerpF = Math.min(1, dt * 4.5);
+
+        for (let i = 0; i < TOTAL; i++) {
+          const k = i * 3;
+          curPos[k] += (tgtPos[k] - curPos[k]) * lerpF;
+          curPos[k + 1] += (tgtPos[k + 1] - curPos[k + 1]) * lerpF;
+          curPos[k + 2] += (tgtPos[k + 2] - curPos[k + 2]) * lerpF;
+
+          // Subtle live word drift + 3D rotation
+          const lx0 = curPos[k] + Math.sin(t * 1.6 + i) * 0.035;
+          const ly0 = curPos[k + 1] + Math.cos(t * 1.4 + i) * 0.035;
+          const lz0 = curPos[k + 2];
+
+          const x1 = lx0 * cy - lz0 * sy, z1 = lx0 * sy + lz0 * cy;
+          const y2 = ly0 * cx - z1 * sx, z2 = ly0 * sx + z1 * cx;
+
+          dummy.position.set(x1, y2, z2);
+          dummy.quaternion.copy(camera.quaternion);
+          dummy.scale.setScalar(pScales[i]);
+          dummy.updateMatrix();
+          meshes[i % SLOTS].setMatrixAt(Math.floor(i / SLOTS), dummy.matrix);
+        }
+        meshes.forEach(m => m.instanceMatrix.needsUpdate = true);
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
